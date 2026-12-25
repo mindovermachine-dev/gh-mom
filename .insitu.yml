@@ -56,6 +56,26 @@ inventory:
     name: Build documentation
     command: npm run build
 
+  - id: go-format
+    name: Format Go sources
+    command: gofmt -w cmd internal
+
+  - id: go-format-check
+    name: Check Go formatting
+    command: test -z "$(gofmt -l cmd internal)"
+
+  - id: go-vet
+    name: Vet Go sources
+    command: GOWORK=off go vet ./...
+
+  - id: go-build
+    name: Build Go extension
+    command: GOWORK=off go build ./...
+
+  - id: go-test
+    name: Run Go regression tests with coverage
+    command: bash scripts/test.sh
+
   - id: "install-markdownlint"
     name: "Install markdownlint-cli2"
     command: |
@@ -131,6 +151,10 @@ waves:
       - markdownlint
       - prettier
       - docs-build
+      - go-format-check
+      - go-vet
+      - go-build
+      - go-test
 
   - id: "fix-all"
     name: "Fix anything that can be fixed automatically"
@@ -138,4 +162,5 @@ waves:
     checks:
       - "fix-markdown"
       - "fix-prettier"
+      - "go-format"
       - "cspell"

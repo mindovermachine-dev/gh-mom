@@ -16,19 +16,24 @@ func TestRunExecutesNamedWaveAndTask(t *testing.T) {
   - id: selected
     entries:
       - id: wave-task
+  - id: later
+    entries:
+      - id: later-task
 `, `inventory:
   - id: wave-task
     command: printf wave-output
+  - id: later-task
+    command: printf later-output
   - id: standalone
     command: printf task-output
 `)
 
 	var stdout, stderr bytes.Buffer
-	if code := run([]string{"wave", "selected"}, &stdout, &stderr, dir, nil); code != 0 {
+	if code := run([]string{"wave", "selected", "later"}, &stdout, &stderr, dir, nil); code != 0 {
 		t.Fatalf("wave exit code = %d, stderr = %q", code, stderr.String())
 	}
-	if got := stdout.String(); got != "wave-output" {
-		t.Fatalf("wave output = %q, want wave-output", got)
+	if got := stdout.String(); got != "wave-outputlater-output" {
+		t.Fatalf("wave output = %q, want selected waves in supplied order", got)
 	}
 	stdout.Reset()
 	stderr.Reset()
@@ -106,10 +111,28 @@ func TestRefreshSyncAndOfflineCache(t *testing.T) {
 	}
 }
 
+func TestRefreshRejectsMalformedRemoteInventoryWithoutWritingLock(t *testing.T) {
+	dir := project(t, "waves: []\n", `inventory:
+  - "@@owner/repo jobs"
+`)
+	provider := &testProvider{content: []byte("not: [valid")}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"fetch"}, &stdout, &stderr, dir, provider); code == 0 {
+		t.Fatal("refresh accepted malformed inventory content")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "mom.inventory.lock")); !os.IsNotExist(err) {
+		t.Fatalf("malformed refresh left lock file, stat error = %v", err)
+	}
+}
+
 func TestHelpAndArgumentErrors(t *testing.T) {
 	var stdout, stderr bytes.Buffer
 	if code := run([]string{"help"}, &stdout, &stderr, ".", nil); code != 0 || !strings.Contains(stdout.String(), "gh mom wave") {
 		t.Fatalf("help result: code=%d stdout=%q", code, stdout.String())
+	}
+	stdout.Reset()
+	if code := run([]string{"task", "--help"}, &stdout, &stderr, ".", nil); code != 0 || !strings.Contains(stdout.String(), "gh mom task") {
+		t.Fatalf("task help result: code=%d stdout=%q", code, stdout.String())
 	}
 	stdout.Reset()
 	if code := run([]string{"fetch", "--unknown"}, &stdout, &stderr, ".", nil); code == 0 {

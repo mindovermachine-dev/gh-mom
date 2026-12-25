@@ -29,12 +29,16 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 		fmt.Fprint(stdout, usage)
 		return 0
 	}
+	if containsHelp(args[1:]) {
+		fmt.Fprint(stdout, usage)
+		return 0
+	}
 
 	options := mom.Options{ProjectDir: projectDir, Provider: provider}
 	ctx := context.Background()
 	switch args[0] {
 	case "wave":
-		if len(args) < 2 || containsHelp(args[1:]) {
+		if len(args) < 2 {
 			fmt.Fprint(stderr, usage)
 			return 2
 		}
@@ -45,7 +49,7 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 		result := mom.RunWaves(ctx, project, args[1:]...)
 		return reportResult(stdout, stderr, result)
 	case "task":
-		if len(args) != 2 || args[1] == "" || containsHelp(args[1:]) {
+		if len(args) != 2 || args[1] == "" {
 			fmt.Fprint(stderr, usage)
 			return 2
 		}

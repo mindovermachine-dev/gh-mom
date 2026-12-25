@@ -144,6 +144,36 @@ func TestProviderSurfacesAuthenticationNetworkAndMalformedResponses(t *testing.T
 	}
 }
 
+func TestResolveReportsMissingRevisionAndTruncatedTree(t *testing.T) {
+	missing := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/commits/") {
+			http.Error(w, `{"message":"Not Found"}`, http.StatusNotFound)
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	provider := testProvider(missing)
+	_, err := provider.ResolveRemote(context.Background(), "@@acme/project@missing jobs")
+	missing.Close()
+	if err == nil || !strings.Contains(err.Error(), "resource not found") {
+		t.Fatalf("missing revision error = %v", err)
+	}
+
+	truncated := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/commits/") {
+			_ = json.NewEncoder(w).Encode(map[string]string{"sha": commit})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"truncated": true, "tree": []treeEntry{}})
+	}))
+	defer truncated.Close()
+	provider = testProvider(truncated)
+	_, err = provider.ResolveRemote(context.Background(), "@@acme/project jobs")
+	if err == nil || !strings.Contains(err.Error(), "tree is truncated") {
+		t.Fatalf("truncated tree error = %v", err)
+	}
+}
+
 func TestFetchRejectsUnsafeFoldersAndMissingRevision(t *testing.T) {
 	provider := New()
 	if _, err := provider.FetchRemote(context.Background(), mom.RemoteLocation{

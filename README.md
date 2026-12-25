@@ -1,14 +1,14 @@
 # GitHub MOM
 
-GitHub CLI integration for MOM automation. The first release is being
-developed in [issue #2](https://github.com/mindovermachine-dev/gh-mom/issues/2).
+GitHub CLI extension for running MOM tasks and waves. See the
+[getting-started guide](docs/content/overview/getting-started.md) and
+[installation instructions](docs/content/install/install.md).
 
 ## Development
 
-Use the dev container, or run `bash scripts/bootstrap.sh` in a prepared
-environment. The script requires GitHub CLI authentication and Node.js.
-Run `gh insitu run trunk-worthy` for the quality gate. Build documentation
-with `npm run build`; see [docs](docs/content/overview/getting-started.md).
+In a cloud sandbox, run `bash scripts/bootstrap.sh` from the repository root;
+it requires the GitHub CLI. Run `gh insitu run trunk-worthy` for the full
+quality gate. See the documentation for individual Go and docs commands.
 
 ## License
 
