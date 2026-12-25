@@ -23,11 +23,11 @@ changes the lock.
 
 ## Project files
 
-Create `mom.yml` with defaults and waves, and `mom.inventory.yml` with task
-definitions and optional imports:
+Create `.insitu/mom.yml` with defaults and waves, and
+`.insitu/mom.inventory.yml` with task definitions and optional imports:
 
 ```yaml
-# mom.yml
+# .insitu/mom.yml
 defaults:
   timeout: 5m
   die-on-error: true
@@ -40,13 +40,18 @@ waves:
 ```
 
 ```yaml
-# mom.inventory.yml
+# .insitu/mom.inventory.yml
 inventory:
   - id: lint
     command: go vet ./...
   - id: test
     command: go test ./...
 ```
+
+Run `gh mom` commands from the project root. If any MOM control file exists in
+`.insitu/`, that directory is used for all of them; incomplete configuration
+there is an error. When none exist, root-level control files remain supported.
+The lock and cache are stored alongside the selected control files.
 
 Tasks require nonempty `id` and `command`. Waves and tasks share an ID
 namespace. A local `@` import resolves relative to `mom.inventory.yml`. A
@@ -56,7 +61,7 @@ repository root first, then under `mom/`, then under `inventory/`. The first
 existing folder must contain `mom.inventory.yml` or `inventory.yml`; when both
 exist, `mom.inventory.yml` takes precedence.
 
-For example, import the shared GPG setup in `mom.inventory.yml`:
+For example, import the shared GPG setup in `.insitu/mom.inventory.yml`:
 
 ```yaml
 inventory:
@@ -69,8 +74,9 @@ its cached script must remain available for subsequent Git signing.
 
 Local-only projects do not need GitHub authentication, a lock file, or a cache.
 Remote projects require `mom.inventory.lock`; downloads are cached under
-`.mom.cache/`. Refresh explicitly with `gh mom fetch`; use `gh mom fetch
---sync` to populate missing cache content at already locked revisions.
+`.mom.cache/` in the control-file directory. Refresh explicitly with
+`gh mom fetch`; use `gh mom fetch --sync` to populate missing cache content at
+already locked revisions.
 
 Remote inventories cache all regular files beneath the selected folder,
 preserving executable permissions. Imported task commands run with that cached

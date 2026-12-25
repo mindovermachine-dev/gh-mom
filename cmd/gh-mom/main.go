@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/mindovermachine-dev/gh-mom/internal/githubprovider"
@@ -34,7 +35,6 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 		return 0
 	}
 
-	options := mom.Options{ProjectDir: projectDir, Provider: provider}
 	ctx := context.Background()
 	switch args[0] {
 	case "wave":
@@ -42,7 +42,7 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 			fmt.Fprint(stderr, usage)
 			return 2
 		}
-		project, err := mom.LoadProject(ctx, options)
+		project, err := loadProject(ctx, projectDir, provider)
 		if err != nil {
 			return reportError(stderr, err)
 		}
@@ -53,7 +53,7 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 			fmt.Fprint(stderr, usage)
 			return 2
 		}
-		project, err := mom.LoadProject(ctx, options)
+		project, err := loadProject(ctx, projectDir, provider)
 		if err != nil {
 			return reportError(stderr, err)
 		}
@@ -63,7 +63,10 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 			fmt.Fprint(stderr, usage)
 			return 2
 		}
-		var err error
+		options, err := projectOptions(projectDir, provider)
+		if err != nil {
+			return reportError(stderr, err)
+		}
 		if len(args) == 2 {
 			err = mom.Sync(ctx, options)
 		} else {
@@ -77,6 +80,39 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 		fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
 		return 2
 	}
+}
+
+func projectOptions(projectDir string, provider mom.RemoteProvider) (mom.Options, error) {
+	if strings.TrimSpace(projectDir) == "" {
+		return mom.Options{}, errors.New("project directory must be specified")
+	}
+	controlDir := filepath.Join(projectDir, ".insitu")
+	for _, name := range []string{"mom.yml", "mom.inventory.yml", "mom.inventory.lock"} {
+		_, err := os.Stat(filepath.Join(controlDir, name))
+		if err == nil {
+			return mom.Options{ProjectDir: controlDir, Provider: provider}, nil
+		}
+		if !errors.Is(err, os.ErrNotExist) {
+			return mom.Options{}, fmt.Errorf("inspect control file %q: %w", filepath.Join(controlDir, name), err)
+		}
+	}
+	return mom.Options{ProjectDir: projectDir, Provider: provider}, nil
+}
+
+func loadProject(ctx context.Context, projectDir string, provider mom.RemoteProvider) (*mom.Project, error) {
+	options, err := projectOptions(projectDir, provider)
+	if err != nil {
+		return nil, err
+	}
+	project, err := mom.LoadProject(ctx, options)
+	if err != nil {
+		return nil, err
+	}
+	project.Dir, err = filepath.Abs(projectDir)
+	if err != nil {
+		return nil, fmt.Errorf("resolve project directory: %w", err)
+	}
+	return project, nil
 }
 
 func containsHelp(args []string) bool {

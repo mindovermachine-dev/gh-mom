@@ -250,6 +250,82 @@ func (p *testProvider) FetchRemote(_ context.Context, _ mom.RemoteLocation) (mom
 	return p.folder, nil
 }
 
+func TestInsituControlFilesKeepProjectAndRemoteWorkingDirectories(t *testing.T) {
+	dir := project(t, "waves: []\n", "inventory:\n  - id: local\n    command: printf wrong-root-inventory\n")
+	controlDir := filepath.Join(dir, ".insitu")
+	if err := os.Mkdir(controlDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	config := "waves:\n  - id: setup\n    entries:\n      - id: local\n      - id: remote\n        needs: [local]\n"
+	inventory := "inventory:\n  - \"@@owner/repo jobs\"\n  - id: local\n    command: cat project-data\n"
+	for name, content := range map[string]string{
+		filepath.Join(controlDir, "mom.yml"):           config,
+		filepath.Join(controlDir, "mom.inventory.yml"): inventory,
+		filepath.Join(dir, "project-data"):             "project-",
+	} {
+		if err := os.WriteFile(name, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	provider := &testProvider{folder: mom.RemoteFolder{
+		"inventory.yml": {Content: []byte("inventory:\n  - id: remote\n    command: ./run\n")},
+		"run":           {Content: []byte("#!/bin/sh\ncat remote-data\n"), Executable: true},
+		"remote-data":   {Content: []byte("remote")},
+	}}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"fetch"}, &stdout, &stderr, dir, provider); code != 0 {
+		t.Fatalf("fetch exit code = %d, stderr = %q", code, stderr.String())
+	}
+	if _, err := os.Stat(filepath.Join(controlDir, "mom.inventory.lock")); err != nil {
+		t.Fatalf("lock not created in control directory: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "mom.inventory.lock")); !os.IsNotExist(err) {
+		t.Fatalf("unexpected root lock: %v", err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"fetch", "--sync"}, &stdout, &stderr, dir, provider); code != 0 {
+		t.Fatalf("sync exit code = %d, stderr = %q", code, stderr.String())
+	}
+	for _, test := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"task", "local"}, "project-"},
+		{[]string{"task", "remote"}, "remote"},
+		{[]string{"wave", "setup"}, "project-remote"},
+	} {
+		stdout.Reset()
+		stderr.Reset()
+		if code := run(test.args, &stdout, &stderr, dir, nil); code != 0 {
+			t.Fatalf("%v exit code = %d, stderr = %q", test.args, code, stderr.String())
+		}
+		if stdout.String() != test.want {
+			t.Fatalf("%v output = %q, want %q", test.args, stdout.String(), test.want)
+		}
+	}
+}
+
+func TestInsituIncompleteConfigDoesNotFallBackToRoot(t *testing.T) {
+	dir := project(t, "waves: []\n", "inventory:\n  - id: local\n    command: printf root\n")
+	controlDir := filepath.Join(dir, ".insitu")
+	if err := os.Mkdir(controlDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	var stdout, stderr bytes.Buffer
+	if code := run([]string{"task", "local"}, &stdout, &stderr, dir, nil); code != 0 || stdout.String() != "root" {
+		t.Fatalf("unrelated directory prevented root fallback: code = %d, stdout = %q, stderr = %q", code, stdout.String(), stderr.String())
+	}
+	if err := os.WriteFile(filepath.Join(controlDir, "mom.yml"), []byte("waves: []\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	stdout.Reset()
+	stderr.Reset()
+	if code := run([]string{"task", "local"}, &stdout, &stderr, dir, nil); code == 0 || !strings.Contains(stderr.String(), "mom.inventory.yml") {
+		t.Fatalf("incomplete .insitu configuration: code = %d, stderr = %q", code, stderr.String())
+	}
+}
+
 func project(t *testing.T, config, inventory string) string {
 	t.Helper()
 	dir := t.TempDir()
