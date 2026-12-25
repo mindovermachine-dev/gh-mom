@@ -1,0 +1,16 @@
+waves:
+  - id: setup
+    entries:
+      - id: gpg-auth
+
+  - id: basic
+    entries:
+      - id: gh-auth
+      - id: install-takt
+      - id: install-takt-shortcuts
+      - id: safe-repo
+      - id: gpg-auth
+      - id: install-markdownlint
+      - id: install-prettier
+      - id: install-remote-astro-theme
+      - id: install-cspell

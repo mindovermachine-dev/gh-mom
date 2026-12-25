@@ -1,0 +1,8 @@
+version: 1
+imports:
+    - requested: '@@mindovermachine-dev/how-we-work gpg-auth'
+      location:
+        provider: github.com
+        inventory: mindovermachine-dev/how-we-work:gpg-auth
+        folder: inventory/gpg-auth
+        revision: bc7c6840a0f0adf71674b24cc5f9a67915142145

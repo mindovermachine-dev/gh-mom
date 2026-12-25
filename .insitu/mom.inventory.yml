@@ -1,0 +1,3 @@
+inventory:
+  - "@@mindovermachine-dev/how-we-work gpg-auth"
+  - "@./inventory/basic.inventory.yml"

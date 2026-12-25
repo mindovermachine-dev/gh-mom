@@ -1,0 +1,74 @@
+inventory:
+  - id: "cspell"
+    name: "Spell Check"
+    command: "cspell"
+
+  - id: "markdownlint"
+    name: "Markdown Lint"
+    command: "markdownlint-cli2"
+
+  - id: "prettier"
+    name: "Prettier Format Check"
+    command: "prettier --check ."
+
+  - id: "gh-auth"
+    name: "GitHub Authentication"
+    command: "gh auth status"
+
+  - id: "install-takt"
+    name: "Install Takt"
+    command: "gh extension install devx-cafe/gh-tt"
+
+  - id: "install-takt-shortcuts"
+    name: "Install Takt Shortcuts"
+    command: |
+      gh alias set workon '!gh tt workon "$@"' --clobber 
+      gh alias set wrapup '!gh tt wrapup "$@"' --clobber
+      gh alias set deliver '!gh tt deliver "$@"' --clobber
+      gh alias set semver '!gh tt semver "$@"' --clobber
+
+  - id: "safe-repo"
+    name: "Mark repository as safe for git operations"
+    command: "git config --global --add safe.directory $(pwd)"
+
+  - id: "fix-markdown"
+    name: "Fix all fixable markdown issues"
+    command: |
+      markdownlint-cli2 --fix
+
+  - id: "fix-prettier"
+    name: "Fix all fixable prettier issues"
+    command: |
+      prettier --write .
+
+  - id: "install-markdownlint"
+    name: "Install markdownlint-cli2"
+    command: |
+      command -v markdownlint-cli2
+      if [ $? -ne 0 ]; then
+        npm install -g markdownlint-cli2
+      fi
+
+  - id: "install-prettier"
+    name: "Install prettier"
+    command: |
+      command -v prettier
+      if [ $? -ne 0 ]; then
+        npm install -g prettier
+      fi
+
+  - id: "install-remote-astro-theme"
+    name: "Install remote-astro-theme"
+    command: |
+      command -v remote-astro-theme
+      if [ $? -ne 0 ]; then
+        npm install -g @mindovermachine-dev/remote-astro-theme
+      fi
+
+  - id: "install-cspell"
+    name: "Install cspell"
+    command: |
+      command -v cspell
+      if [ $? -ne 0 ]; then
+        npm install -g cspell @cspell/dict-da-dk
+      fi
