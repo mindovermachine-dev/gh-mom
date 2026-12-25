@@ -41,8 +41,7 @@ func New() *Provider {
 	}
 }
 
-// ResolveRemote resolves @@owner/repo[@ref] inventory-name to a locked commit
-// and selects the root inventory folder before mom/inventory-name.
+// ResolveRemote resolves @@owner/repo[@ref] inventory-name to a locked commit.
 func (p *Provider) ResolveRemote(ctx context.Context, reference string) (mom.RemoteLocation, error) {
 	owner, repo, ref, name, err := parseReference(reference)
 	if err != nil {
@@ -62,19 +61,18 @@ func (p *Provider) ResolveRemote(ctx context.Context, reference string) (mom.Rem
 		return mom.RemoteLocation{}, err
 	}
 
-	rootFolder := name
-	if hasTree(entries, rootFolder) {
-		if !hasBlob(entries, path.Join(rootFolder, "mom.inventory.yml")) {
-			return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q exists but does not contain mom.inventory.yml", rootFolder)
+	var rootFolder string
+	for _, folder := range []string{name, path.Join("mom", name), path.Join("inventory", name)} {
+		if hasTree(entries, folder) {
+			rootFolder = folder
+			break
 		}
-	} else {
-		rootFolder = path.Join("mom", name)
-		if !hasTree(entries, rootFolder) {
-			return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q was not found at revision %s", name, commit.SHA)
-		}
-		if !hasBlob(entries, path.Join(rootFolder, "mom.inventory.yml")) {
-			return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q exists but does not contain mom.inventory.yml", rootFolder)
-		}
+	}
+	if rootFolder == "" {
+		return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q was not found at revision %s", name, commit.SHA)
+	}
+	if inventoryName(entries, rootFolder) == "" {
+		return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q exists but does not contain mom.inventory.yml or inventory.yml", rootFolder)
 	}
 	return mom.RemoteLocation{
 		ProviderIdentity:  providerIdentity,
@@ -108,9 +106,9 @@ func (p *Provider) FetchRemote(ctx context.Context, location mom.RemoteLocation)
 	if !hasTree(entries, location.Folder) {
 		return nil, fmt.Errorf("GitHub inventory folder %q is missing at locked revision %s", location.Folder, location.Revision)
 	}
-	inventoryPath := path.Join(location.Folder, "mom.inventory.yml")
-	if !hasBlob(entries, inventoryPath) {
-		return nil, fmt.Errorf("GitHub inventory folder %q does not contain mom.inventory.yml", location.Folder)
+	inventoryFile := inventoryName(entries, location.Folder)
+	if inventoryFile == "" {
+		return nil, fmt.Errorf("GitHub inventory folder %q does not contain mom.inventory.yml or inventory.yml", location.Folder)
 	}
 
 	folder := make(mom.RemoteFolder)
@@ -151,9 +149,9 @@ func (p *Provider) FetchRemote(ctx context.Context, location mom.RemoteLocation)
 		}
 		folder[relativePath] = mom.RemoteFile{Content: content, Executable: entry.Mode == "100755"}
 	}
-	inventory, exists := folder["mom.inventory.yml"]
+	inventory, exists := folder[inventoryFile]
 	if !exists || len(inventory.Content) == 0 {
-		return nil, fmt.Errorf("GitHub inventory %q has empty or missing mom.inventory.yml content", name)
+		return nil, fmt.Errorf("GitHub inventory %q has empty or missing %s content", name, inventoryFile)
 	}
 	return folder, nil
 }
@@ -343,4 +341,13 @@ func hasBlob(entries []treeEntry, name string) bool {
 		}
 	}
 	return false
+}
+
+func inventoryName(entries []treeEntry, folder string) string {
+	for _, name := range []string{"mom.inventory.yml", "inventory.yml"} {
+		if hasBlob(entries, path.Join(folder, name)) {
+			return name
+		}
+	}
+	return ""
 }

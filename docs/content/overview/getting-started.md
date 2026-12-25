@@ -52,7 +52,20 @@ Tasks require nonempty `id` and `command`. Waves and tasks share an ID
 namespace. A local `@` import resolves relative to `mom.inventory.yml`. A
 GitHub import has the form `@@owner/repo[@ref] inventory-name`; refs default
 to `main` and may include `/`. The selected inventory folder is checked at the
-repository root first, then under `mom/`.
+repository root first, then under `mom/`, then under `inventory/`. The first
+existing folder must contain `mom.inventory.yml` or `inventory.yml`; when both
+exist, `mom.inventory.yml` takes precedence.
+
+For example, import the shared GPG setup in `mom.inventory.yml`:
+
+```yaml
+inventory:
+  - "@@mindovermachine-dev/how-we-work gpg-auth"
+```
+
+After `gh mom fetch`, run `gh mom task gpg-auth`, or add `gpg-auth` to a wave
+in `mom.yml`. The helper configures Git signing when its GPG variables are set;
+its cached script must remain available for subsequent Git signing.
 
 Local-only projects do not need GitHub authentication, a lock file, or a cache.
 Remote projects require `mom.inventory.lock`; downloads are cached under

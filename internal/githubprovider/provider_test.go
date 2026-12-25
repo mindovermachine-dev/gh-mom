@@ -146,6 +146,49 @@ func TestResolveFallsBackToMomAndFetchesDescendants(t *testing.T) {
 	}
 }
 
+func TestResolveInventoryDirectoryAndFetchInventoryYAML(t *testing.T) {
+	inventory := []byte("inventory:\n  - id: one\n    command: ./run\n")
+	server := githubServer(t, []treeEntry{
+		{Path: "inventory", Type: "tree"},
+		{Path: "inventory/jobs", Type: "tree"},
+		{Path: "inventory/jobs/inventory.yml", Type: "blob", SHA: "inventory"},
+		{Path: "inventory/jobs/run", Type: "blob", Mode: "100755", SHA: "script"},
+	}, map[string][]byte{"inventory": inventory, "script": []byte("#!/bin/sh\nprintf ok\n")})
+	defer server.Close()
+	provider := testProvider(server)
+	location, err := provider.ResolveRemote(context.Background(), "@@acme/project jobs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if location.Folder != "inventory/jobs" {
+		t.Fatalf("selected folder = %q", location.Folder)
+	}
+	folder, err := provider.FetchRemote(context.Background(), location)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(folder["inventory.yml"].Content) != string(inventory) || !folder["run"].Executable {
+		t.Fatalf("fetched folder = %#v", folder)
+	}
+}
+
+func TestResolvePrefersMomDirectoryOverInventoryDirectory(t *testing.T) {
+	server := githubServer(t, []treeEntry{
+		{Path: "mom/jobs", Type: "tree"},
+		{Path: "mom/jobs/mom.inventory.yml", Type: "blob", SHA: "legacy"},
+		{Path: "inventory/jobs", Type: "tree"},
+		{Path: "inventory/jobs/inventory.yml", Type: "blob", SHA: "new"},
+	}, nil)
+	defer server.Close()
+	location, err := testProvider(server).ResolveRemote(context.Background(), "@@acme/project jobs")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if location.Folder != "mom/jobs" {
+		t.Fatalf("selected folder = %q", location.Folder)
+	}
+}
+
 func TestFetchRejectsSymlinksSubmodulesAndUnsafePaths(t *testing.T) {
 	tests := []struct {
 		name    string
