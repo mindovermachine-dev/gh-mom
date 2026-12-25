@@ -17,6 +17,7 @@ version.txt
 
 # Documentation and Go workspace artifacts
 /dist/
+/release/
 /.astro/
 /gh-mom
 /go.work

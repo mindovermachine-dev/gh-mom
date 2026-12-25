@@ -1,0 +1,194 @@
+package release_test
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestReleaseTagValidation(t *testing.T) {
+	tests := []struct {
+		name    string
+		tag     string
+		setup   string
+		wantErr string
+	}{
+		{name: "stable", tag: "v1.2.3", setup: "tag"},
+		{name: "prerelease", tag: "1.2.3-rc.1+build.2", setup: "tag"},
+		{name: "invalid version", tag: "v01.2.3", wantErr: "Invalid semantic version"},
+		{name: "invalid prerelease", tag: "v1.2.3-rc.01", wantErr: "Invalid semantic version"},
+		{name: "missing tag", tag: "v1.2.3", wantErr: "Release tag does not exist"},
+		{name: "wrong checkout", tag: "v1.2.3", setup: "wrong-checkout", wantErr: "Check out release tag"},
+		{name: "not on main", tag: "v1.2.3", setup: "not-on-main", wantErr: "is not on origin/main"},
+		{name: "dirty checkout", tag: "v1.2.3", setup: "dirty", wantErr: "Release checkout must be clean"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newRepository(t)
+			switch tt.setup {
+			case "tag":
+				git(t, repo, "tag", tt.tag)
+			case "wrong-checkout":
+				git(t, repo, "tag", tt.tag)
+				commitFile(t, repo, "next")
+				git(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+			case "not-on-main":
+				commitFile(t, repo, "next")
+				git(t, repo, "tag", tt.tag)
+			case "dirty":
+				git(t, repo, "tag", tt.tag)
+				writeFile(t, filepath.Join(repo, "untracked"), "change", 0o644)
+			}
+			output, err := runTask(t, repo, "release-validate-tag", "RELEASE_TAG="+tt.tag)
+			if tt.wantErr == "" {
+				if err != nil {
+					t.Fatalf("validation failed: %v\n%s", err, output)
+				}
+			} else if err == nil || !strings.Contains(output, tt.wantErr) {
+				t.Fatalf("validation error = %v, output = %q; want %q", err, output, tt.wantErr)
+			}
+		})
+	}
+}
+
+func TestPublishReleaseFlagsAndAssets(t *testing.T) {
+	tests := []struct {
+		name     string
+		tag      string
+		wantFlag string
+		missing  bool
+		wantErr  string
+	}{
+		{name: "stable", tag: "v1.2.3"},
+		{name: "prerelease", tag: "v1.2.3-rc.1+build.2", wantFlag: "--prerelease"},
+		{name: "build metadata", tag: "v1.2.3+build.2", wantFlag: "--draft"},
+		{name: "missing asset", tag: "v1.2.3", missing: true, wantErr: "Missing release binary"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := newRepository(t)
+			git(t, repo, "tag", tt.tag)
+			assets := []string{
+				"gh-mom-linux-amd64", "gh-mom-linux-arm64",
+				"gh-mom-darwin-amd64", "gh-mom-darwin-arm64",
+			}
+			for i, asset := range assets {
+				if tt.missing && i == 0 {
+					continue
+				}
+				writeFile(t, filepath.Join(repo, "release", asset), "binary", 0o755)
+			}
+			realGH, err := exec.LookPath("gh")
+			if err != nil {
+				t.Fatal(err)
+			}
+			stubDir := t.TempDir()
+			capture := filepath.Join(stubDir, "release-args")
+			writeFile(t, filepath.Join(stubDir, "gh"), `#!/bin/sh
+case "$1" in
+  insitu) exec "$REAL_GH" "$@" ;;
+  release) printf '%s\n' "$@" > "$GH_CAPTURE" ;;
+  *) exit 1 ;;
+esac
+`, 0o755)
+			output, err := runTask(t, repo, "release-publish",
+				"RELEASE_TAG="+tt.tag,
+				"REAL_GH="+realGH,
+				"GH_CAPTURE="+capture,
+				"PATH="+stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(output, tt.wantErr) {
+					t.Fatalf("publish error = %v, output = %q; want %q", err, output, tt.wantErr)
+				}
+				if _, err := os.Stat(capture); !os.IsNotExist(err) {
+					t.Fatalf("release command ran with a missing asset: %v", err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("publish failed: %v\n%s", err, output)
+			}
+			data, err := os.ReadFile(capture)
+			if err != nil {
+				t.Fatal(err)
+			}
+			args := "\n" + string(data)
+			for _, expected := range append([]string{"release", "create", tt.tag, "--verify-tag", "--generate-notes", "release/version.txt"}, prefixedAssets(assets)...) {
+				if !strings.Contains(args, "\n"+expected+"\n") {
+					t.Errorf("release arguments missing %q: %s", expected, args)
+				}
+			}
+			for _, flag := range []string{"--draft", "--prerelease"} {
+				if got := strings.Contains(args, "\n"+flag+"\n"); got != (tt.wantFlag == flag) {
+					t.Errorf("release flag %s present = %t, want %t", flag, got, tt.wantFlag == flag)
+				}
+			}
+			version, err := os.ReadFile(filepath.Join(repo, "release", "version.txt"))
+			if err != nil || !strings.Contains(string(version), "Tag: "+tt.tag+"\n") {
+				t.Fatalf("version metadata = %q, error = %v", version, err)
+			}
+		})
+	}
+}
+
+func prefixedAssets(names []string) []string {
+	result := make([]string, len(names))
+	for i, name := range names {
+		result[i] = "release/" + name
+	}
+	return result
+}
+
+func newRepository(t *testing.T) string {
+	t.Helper()
+	config, err := os.ReadFile(filepath.Join("..", "..", ".insitu.yml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo := t.TempDir()
+	git(t, repo, "init", "-b", "main")
+	writeFile(t, filepath.Join(repo, ".insitu.yml"), string(config), 0o644)
+	writeFile(t, filepath.Join(repo, ".gitignore"), "/release/\n", 0o644)
+	commitFile(t, repo, "initial")
+	git(t, repo, "update-ref", "refs/remotes/origin/main", "HEAD")
+	return repo
+}
+
+func commitFile(t *testing.T, repo, name string) {
+	t.Helper()
+	writeFile(t, filepath.Join(repo, name), name, 0o644)
+	git(t, repo, "add", ".")
+	git(t, repo, "-c", "user.name=Release Test", "-c", "user.email=release@example.invalid",
+		"-c", "commit.gpgsign=false", "-c", "core.hooksPath=/dev/null", "commit", "-m", name)
+}
+
+func git(t *testing.T, repo string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = repo
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	if output, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, output)
+	}
+}
+
+func writeFile(t *testing.T, filename, content string, mode os.FileMode) {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Dir(filename), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filename, []byte(content), mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func runTask(t *testing.T, repo, task string, env ...string) (string, error) {
+	t.Helper()
+	cmd := exec.Command("gh", "insitu", "task", task)
+	cmd.Dir = repo
+	cmd.Env = append(os.Environ(), env...)
+	output, err := cmd.CombinedOutput()
+	return string(output), err
+}

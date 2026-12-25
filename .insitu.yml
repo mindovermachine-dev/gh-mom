@@ -76,6 +76,68 @@ inventory:
     name: Run Go regression tests with coverage
     command: bash scripts/test.sh
 
+  - id: release-validate-tag
+    name: Validate release tag
+    command: |
+      set -eu
+      : "${RELEASE_TAG:?Set RELEASE_TAG to the release tag}"
+      semver='^v?(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-((0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(\.(0|[1-9][0-9]*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(\+[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$'
+      if ! printf '%s\n' "$RELEASE_TAG" | grep -Eq "$semver"; then
+        echo "Invalid semantic version tag: $RELEASE_TAG" >&2
+        exit 1
+      fi
+      if ! commit=$(git rev-parse --verify "refs/tags/${RELEASE_TAG}^{commit}" 2>/dev/null); then
+        echo "Release tag does not exist: $RELEASE_TAG" >&2
+        exit 1
+      fi
+      if [ "$(git rev-parse HEAD)" != "$commit" ]; then
+        echo "Check out release tag $RELEASE_TAG before publishing" >&2
+        exit 1
+      fi
+      if ! git merge-base --is-ancestor "$commit" refs/remotes/origin/main; then
+        echo "Release tag $RELEASE_TAG is not on origin/main" >&2
+        exit 1
+      fi
+      status=$(git status --porcelain)
+      if [ -n "$status" ]; then
+        echo "Release checkout must be clean" >&2
+        exit 1
+      fi
+
+  - id: release-build
+    name: Build release binaries
+    timeout: 10m
+    command: |
+      set -eu
+      mkdir -p release
+      for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+        GOOS="${target%-*}" GOARCH="${target#*-}" CGO_ENABLED=0 GOWORK=off \
+          go build -trimpath -o "release/gh-mom-$target" ./cmd/gh-mom
+      done
+
+  - id: release-publish
+    name: Publish GitHub release
+    command: |
+      set -eu
+      gh insitu task release-validate-tag
+      for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+        if [ ! -f "release/gh-mom-$target" ]; then
+          echo "Missing release binary: release/gh-mom-$target" >&2
+          exit 1
+        fi
+      done
+      commit=$(git rev-parse HEAD)
+      printf 'Build from %s\nTag: %s\nCommit: %s\n' \
+        "github.com/mindovermachine-dev/gh-mom" "$RELEASE_TAG" "$commit" > release/version.txt
+      set -- --verify-tag --generate-notes --title "$RELEASE_TAG"
+      case "${RELEASE_TAG%%+*}" in
+        *-*) set -- "$@" --prerelease ;;
+        *) case "$RELEASE_TAG" in *+*) set -- "$@" --draft ;; esac ;;
+      esac
+      gh release create "$RELEASE_TAG" "$@" \
+        release/gh-mom-linux-amd64 release/gh-mom-linux-arm64 \
+        release/gh-mom-darwin-amd64 release/gh-mom-darwin-arm64 release/version.txt
+
   - id: "install-markdownlint"
     name: "Install markdownlint-cli2"
     command: |
@@ -155,6 +217,21 @@ waves:
       - go-vet
       - go-build
       - go-test
+
+  - id: release-validation
+    name: Validate release
+    checks:
+      - release-validate-tag
+
+  - id: release-build
+    name: Build release binaries
+    checks:
+      - release-build
+
+  - id: release-publish
+    name: Publish release
+    checks:
+      - release-publish
 
   - id: "fix-all"
     name: "Fix anything that can be fixed automatically"

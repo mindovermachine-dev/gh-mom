@@ -2,5 +2,6 @@ tmp/**
 .issues/**
 node_modules/**
 dist/**
+release/**
 .astro/**
 .agents/skills/**
