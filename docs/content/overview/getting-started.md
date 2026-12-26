@@ -1,33 +1,33 @@
 ---
-title: GitHub MOM
+title: GitHub InSitu
 description: Run configured MOM tasks and waves through GitHub CLI.
 sidebar:
   order: 1
 redirectFrom: /
 ---
 
-GitHub MOM is a GitHub CLI extension for running task commands declared in
-`mom.inventory.yml` and named waves in `mom.yml`.
+GitHub InSitu is a GitHub CLI extension for running task commands declared in
+`insitu.inventory.yml` and named waves in `insitu.yml`.
 
 ```sh
-gh mom wave checks deploy
-gh mom task build
-gh mom fetch
-gh mom fetch --sync
+gh insitu wave checks deploy
+gh insitu task build
+gh insitu fetch
+gh insitu fetch --sync
 ```
 
 `wave` runs only the named waves, in argument order. `fetch` resolves current
-remote references and refreshes `mom.inventory.lock`; `fetch --sync` uses the
+remote references and refreshes `insitu.inventory.lock`; `fetch --sync` uses the
 existing lock without resolving newer revisions. Running a task or wave never
 changes the lock.
 
 ## Project files
 
-Create `.insitu/mom.yml` with defaults and waves, and
-`.insitu/mom.inventory.yml` with task definitions and optional imports:
+Create `.insitu/insitu.yml` with defaults and waves, and
+`.insitu/insitu.inventory.yml` with task definitions and optional imports:
 
 ```yaml
-# .insitu/mom.yml
+# .insitu/insitu.yml
 defaults:
   timeout: 5m
   die-on-error: true
@@ -40,7 +40,7 @@ waves:
 ```
 
 ```yaml
-# .insitu/mom.inventory.yml
+# .insitu/insitu.inventory.yml
 inventory:
   - id: lint
     command: go vet ./...
@@ -48,34 +48,34 @@ inventory:
     command: go test ./...
 ```
 
-Run `gh mom` commands from the project root. If any MOM control file exists in
+Run `gh insitu` commands from the project root. If any InSitu control file exists in
 `.insitu/`, that directory is used for all of them; incomplete configuration
 there is an error. When none exist, root-level control files remain supported.
 The lock and cache are stored alongside the selected control files.
 
 Tasks require nonempty `id` and `command`. Waves and tasks share an ID
-namespace. A local `@` import resolves relative to `mom.inventory.yml`. A
+namespace. A local `@` import resolves relative to `insitu.inventory.yml`. A
 GitHub import has the form `@@owner/repo[@ref] inventory-name`; refs default
 to `main` and may include `/`. The selected inventory folder is checked at the
-repository root first, then under `mom/`, then under `inventory/`. The first
-existing folder must contain `mom.inventory.yml` or `inventory.yml`; when both
-exist, `mom.inventory.yml` takes precedence.
+repository root first, then under `insitu/`, then under `inventory/`. The first
+existing folder must contain `insitu.inventory.yml` or `inventory.yml`; when both
+exist, `insitu.inventory.yml` takes precedence.
 
-For example, import the shared GPG setup in `.insitu/mom.inventory.yml`:
+For example, import the shared GPG setup in `.insitu/insitu.inventory.yml`:
 
 ```yaml
 inventory:
   - "@@mindovermachine-dev/how-we-work gpg-auth"
 ```
 
-After `gh mom fetch`, run `gh mom task gpg-auth`, or add `gpg-auth` to a wave
-in `mom.yml`. The helper configures Git signing when its GPG variables are set;
+After `gh insitu fetch`, run `gh insitu task gpg-auth`, or add `gpg-auth` to a wave
+in `insitu.yml`. The helper configures Git signing when its GPG variables are set;
 its cached script must remain available for subsequent Git signing.
 
 Local-only projects do not need GitHub authentication, a lock file, or a cache.
-Remote projects require `mom.inventory.lock`; downloads are cached under
-`.mom.cache/` in the control-file directory. Refresh explicitly with
-`gh mom fetch`; use `gh mom fetch --sync` to populate missing cache content at
+Remote projects require `insitu.inventory.lock`; downloads are cached under
+`.insitu.cache/` in the control-file directory. Refresh explicitly with
+`gh insitu fetch`; use `gh insitu fetch --sync` to populate missing cache content at
 already locked revisions.
 
 Remote inventories cache all regular files beneath the selected folder,
@@ -86,14 +86,14 @@ from the project directory. Symlinks and submodules in imported folders are
 unsupported.
 
 After upgrading from a Core version that cached only the inventory document,
-run `gh mom fetch --sync` to repopulate folder contents at the locked revisions
-before running imported tasks offline. `gh mom fetch` also refreshes the lock
+run `gh insitu fetch --sync` to repopulate folder contents at the locked revisions
+before running imported tasks offline. `gh insitu fetch` also refreshes the lock
 and cache from the current remote references.
 
 ## Trust and cache
 
 Task commands are shell commands. Loading project files, fetching inventories,
-and syncing do not execute commands; `gh mom task` and `gh mom wave` do. Only
+and syncing do not execute commands; `gh insitu task` and `gh insitu wave` do. Only
 run projects and imported inventories you trust. Imported folder files are
 cached as regular files; symlinks and submodules are rejected.
 
@@ -103,9 +103,11 @@ Use the Go 1.24+ dev container, or run `bash scripts/bootstrap.sh` explicitly
 in a cloud sandbox. The bootstrap requires `gh`; checks requiring GitHub access
 also require working GitHub authentication and network access. The standard
 regression command is `bash scripts/test.sh` and writes coverage output to
-`/tmp/gh-mom-coverage.out` (override with `COVERAGE_FILE`). Run
-`gh insitu run trunk-worthy` for the full gate locally and in CI; the Go checks
-use `GOWORK=off` and the published Core module. Documentation builds require
+`/tmp/gh-insitu-coverage.out` (override with `COVERAGE_FILE`). Run
+`gh insitu run trunk-worthy` with the
+[older InSitu extension](https://github.com/devx-cafe/gh-insitu) for the full
+gate locally and in CI; the Go checks use `GOWORK=off` and the
+published Core module. Documentation builds require
 `npm ci && npm run build`.
 
 For sibling-checkout development, create a shared workspace outside the

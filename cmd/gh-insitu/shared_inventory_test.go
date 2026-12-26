@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/mindovermachine-dev/gh-mom/internal/githubprovider"
+	"github.com/mindovermachine-dev/gh-insitu/internal/githubprovider"
 )
 
 func TestSharedInventoryRunsTaskAndWaveOffline(t *testing.T) {

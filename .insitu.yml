@@ -112,7 +112,7 @@ inventory:
       mkdir -p release
       for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
         GOOS="${target%-*}" GOARCH="${target#*-}" CGO_ENABLED=0 GOWORK=off \
-          go build -trimpath -o "release/gh-mom-$target" ./cmd/gh-mom
+          go build -trimpath -o "release/gh-insitu-$target" ./cmd/gh-insitu
       done
 
   - id: release-publish
@@ -121,22 +121,22 @@ inventory:
       set -eu
       gh insitu task release-validate-tag
       for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
-        if [ ! -f "release/gh-mom-$target" ]; then
-          echo "Missing release binary: release/gh-mom-$target" >&2
+        if [ ! -f "release/gh-insitu-$target" ]; then
+          echo "Missing release binary: release/gh-insitu-$target" >&2
           exit 1
         fi
       done
       commit=$(git rev-parse HEAD)
       printf 'Build from %s\nTag: %s\nCommit: %s\n' \
-        "github.com/mindovermachine-dev/gh-mom" "$RELEASE_TAG" "$commit" > release/version.txt
+        "github.com/mindovermachine-dev/gh-insitu" "$RELEASE_TAG" "$commit" > release/version.txt
       set -- --verify-tag --generate-notes --title "$RELEASE_TAG"
       case "${RELEASE_TAG%%+*}" in
         *-*) set -- "$@" --prerelease ;;
         *) case "$RELEASE_TAG" in *+*) set -- "$@" --draft ;; esac ;;
       esac
       gh release create "$RELEASE_TAG" "$@" \
-        release/gh-mom-linux-amd64 release/gh-mom-linux-arm64 \
-        release/gh-mom-darwin-amd64 release/gh-mom-darwin-arm64 release/version.txt
+        release/gh-insitu-linux-amd64 release/gh-insitu-linux-arm64 \
+        release/gh-insitu-darwin-amd64 release/gh-insitu-darwin-arm64 release/version.txt
 
   - id: "install-markdownlint"
     name: "Install markdownlint-cli2"

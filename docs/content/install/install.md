@@ -1,6 +1,6 @@
 ---
 title: Installation
-description: Build and install the GitHub MOM CLI extension.
+description: Build and install the GitHub InSitu CLI extension.
 sidebar:
   order: 1
 ---
@@ -10,15 +10,15 @@ sidebar:
 Requirements: Go 1.24 or newer and GitHub CLI. From the repository root:
 
 ```sh
-GOWORK=off go build -o gh-mom ./cmd/gh-mom
+GOWORK=off go build -o gh-insitu ./cmd/gh-insitu
 gh extension install .
 ```
 
 The GitHub CLI links the local extension to the checkout, so keep the generated
-`gh-mom` executable there. Remove it with `rm gh-mom` when finished.
+`gh-insitu` executable there. Remove it with `rm gh-insitu` when finished.
 
 After a published release is available, the extension can be installed from
-GitHub with `gh extension install mindovermachine-dev/gh-mom`. To install a
+GitHub with `gh extension install mindovermachine-dev/gh-insitu`. To install a
 specific release, including a prerelease, add `--pin <tag>`.
 
 Precompiled releases support Linux and macOS on amd64 and arm64. Windows users

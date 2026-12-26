@@ -9,14 +9,14 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/mindovermachine-dev/gh-mom/internal/githubprovider"
-	mom "github.com/mindovermachine-dev/mom-core"
+	"github.com/mindovermachine-dev/gh-insitu/internal/githubprovider"
+	insitu "github.com/mindovermachine-dev/insitu-core"
 )
 
 const usage = `Usage:
-  gh mom wave <wave-id> [<wave-id>...]
-  gh mom task <task-id>
-  gh mom fetch [--sync]
+  gh insitu wave <wave-id> [<wave-id>...]
+  gh insitu task <task-id>
+  gh insitu fetch [--sync]
 
 Run configured MOM tasks and waves, or refresh/sync remote inventories.
 `
@@ -25,7 +25,7 @@ func main() {
 	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr, ".", githubprovider.New()))
 }
 
-func run(args []string, stdout, stderr io.Writer, projectDir string, provider mom.RemoteProvider) int {
+func run(args []string, stdout, stderr io.Writer, projectDir string, provider insitu.RemoteProvider) int {
 	if len(args) == 0 || args[0] == "help" || args[0] == "--help" || args[0] == "-h" {
 		fmt.Fprint(stdout, usage)
 		return 0
@@ -46,7 +46,7 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 		if err != nil {
 			return reportError(stderr, err)
 		}
-		result := mom.RunWaves(ctx, project, args[1:]...)
+		result := insitu.RunWaves(ctx, project, args[1:]...)
 		return reportResult(stdout, stderr, result)
 	case "task":
 		if len(args) != 2 || args[1] == "" {
@@ -57,7 +57,7 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 		if err != nil {
 			return reportError(stderr, err)
 		}
-		return reportResult(stdout, stderr, mom.RunTask(ctx, project, args[1]))
+		return reportResult(stdout, stderr, insitu.RunTask(ctx, project, args[1]))
 	case "fetch":
 		if len(args) > 2 || (len(args) == 2 && args[1] != "--sync") {
 			fmt.Fprint(stderr, usage)
@@ -68,9 +68,9 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 			return reportError(stderr, err)
 		}
 		if len(args) == 2 {
-			err = mom.Sync(ctx, options)
+			err = insitu.Sync(ctx, options)
 		} else {
-			err = mom.RefreshLock(ctx, options)
+			err = insitu.RefreshLock(ctx, options)
 		}
 		if err != nil {
 			return reportError(stderr, err)
@@ -82,29 +82,29 @@ func run(args []string, stdout, stderr io.Writer, projectDir string, provider mo
 	}
 }
 
-func projectOptions(projectDir string, provider mom.RemoteProvider) (mom.Options, error) {
+func projectOptions(projectDir string, provider insitu.RemoteProvider) (insitu.Options, error) {
 	if strings.TrimSpace(projectDir) == "" {
-		return mom.Options{}, errors.New("project directory must be specified")
+		return insitu.Options{}, errors.New("project directory must be specified")
 	}
 	controlDir := filepath.Join(projectDir, ".insitu")
-	for _, name := range []string{"mom.yml", "mom.inventory.yml", "mom.inventory.lock"} {
+	for _, name := range []string{"insitu.yml", "insitu.inventory.yml", "insitu.inventory.lock"} {
 		_, err := os.Stat(filepath.Join(controlDir, name))
 		if err == nil {
-			return mom.Options{ProjectDir: controlDir, Provider: provider}, nil
+			return insitu.Options{ProjectDir: controlDir, Provider: provider}, nil
 		}
 		if !errors.Is(err, os.ErrNotExist) {
-			return mom.Options{}, fmt.Errorf("inspect control file %q: %w", filepath.Join(controlDir, name), err)
+			return insitu.Options{}, fmt.Errorf("inspect control file %q: %w", filepath.Join(controlDir, name), err)
 		}
 	}
-	return mom.Options{ProjectDir: projectDir, Provider: provider}, nil
+	return insitu.Options{ProjectDir: projectDir, Provider: provider}, nil
 }
 
-func loadProject(ctx context.Context, projectDir string, provider mom.RemoteProvider) (*mom.Project, error) {
+func loadProject(ctx context.Context, projectDir string, provider insitu.RemoteProvider) (*insitu.Project, error) {
 	options, err := projectOptions(projectDir, provider)
 	if err != nil {
 		return nil, err
 	}
-	project, err := mom.LoadProject(ctx, options)
+	project, err := insitu.LoadProject(ctx, options)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func containsHelp(args []string) bool {
 	return false
 }
 
-func reportResult(stdout, stderr io.Writer, result mom.ExecutionResult) int {
+func reportResult(stdout, stderr io.Writer, result insitu.ExecutionResult) int {
 	for _, task := range result.Tasks {
 		if task.Stdout != "" {
 			_, _ = io.WriteString(stdout, task.Stdout)

@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	mom "github.com/mindovermachine-dev/mom-core"
+	insitu "github.com/mindovermachine-dev/insitu-core"
 )
 
 const providerIdentity = "github.com"
@@ -42,39 +42,39 @@ func New() *Provider {
 }
 
 // ResolveRemote resolves @@owner/repo[@ref] inventory-name to a locked commit.
-func (p *Provider) ResolveRemote(ctx context.Context, reference string) (mom.RemoteLocation, error) {
+func (p *Provider) ResolveRemote(ctx context.Context, reference string) (insitu.RemoteLocation, error) {
 	owner, repo, ref, name, err := parseReference(reference)
 	if err != nil {
-		return mom.RemoteLocation{}, err
+		return insitu.RemoteLocation{}, err
 	}
 	var commit struct {
 		SHA string `json:"sha"`
 	}
 	if err := p.getJSON(ctx, owner, repo, "commits/"+url.PathEscape(ref), &commit); err != nil {
-		return mom.RemoteLocation{}, fmt.Errorf("resolve GitHub revision %q: %w", ref, err)
+		return insitu.RemoteLocation{}, fmt.Errorf("resolve GitHub revision %q: %w", ref, err)
 	}
 	if !commitSHA.MatchString(commit.SHA) {
-		return mom.RemoteLocation{}, fmt.Errorf("GitHub returned an invalid commit for revision %q", ref)
+		return insitu.RemoteLocation{}, fmt.Errorf("GitHub returned an invalid commit for revision %q", ref)
 	}
 	entries, err := p.tree(ctx, owner, repo, commit.SHA)
 	if err != nil {
-		return mom.RemoteLocation{}, err
+		return insitu.RemoteLocation{}, err
 	}
 
 	var rootFolder string
-	for _, folder := range []string{name, path.Join("mom", name), path.Join("inventory", name)} {
+	for _, folder := range []string{name, path.Join("insitu", name), path.Join("inventory", name)} {
 		if hasTree(entries, folder) {
 			rootFolder = folder
 			break
 		}
 	}
 	if rootFolder == "" {
-		return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q was not found at revision %s", name, commit.SHA)
+		return insitu.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q was not found at revision %s", name, commit.SHA)
 	}
 	if inventoryName(entries, rootFolder) == "" {
-		return mom.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q exists but does not contain mom.inventory.yml or inventory.yml", rootFolder)
+		return insitu.RemoteLocation{}, fmt.Errorf("GitHub inventory folder %q exists but does not contain insitu.inventory.yml or inventory.yml", rootFolder)
 	}
-	return mom.RemoteLocation{
+	return insitu.RemoteLocation{
 		ProviderIdentity:  providerIdentity,
 		InventoryIdentity: owner + "/" + repo + ":" + name,
 		Folder:            rootFolder,
@@ -84,7 +84,7 @@ func (p *Provider) ResolveRemote(ctx context.Context, reference string) (mom.Rem
 
 // FetchRemote reads every regular file below the selected immutable folder and
 // returns its path relative to that folder with its executable bit preserved.
-func (p *Provider) FetchRemote(ctx context.Context, location mom.RemoteLocation) (mom.RemoteFolder, error) {
+func (p *Provider) FetchRemote(ctx context.Context, location insitu.RemoteLocation) (insitu.RemoteFolder, error) {
 	owner, repo, name, err := parseInventoryIdentity(location.InventoryIdentity)
 	if err != nil {
 		return nil, err
@@ -108,10 +108,10 @@ func (p *Provider) FetchRemote(ctx context.Context, location mom.RemoteLocation)
 	}
 	inventoryFile := inventoryName(entries, location.Folder)
 	if inventoryFile == "" {
-		return nil, fmt.Errorf("GitHub inventory folder %q does not contain mom.inventory.yml or inventory.yml", location.Folder)
+		return nil, fmt.Errorf("GitHub inventory folder %q does not contain insitu.inventory.yml or inventory.yml", location.Folder)
 	}
 
-	folder := make(mom.RemoteFolder)
+	folder := make(insitu.RemoteFolder)
 	prefix := location.Folder + "/"
 	for _, entry := range entries {
 		if !strings.HasPrefix(entry.Path, prefix) {
@@ -147,7 +147,7 @@ func (p *Provider) FetchRemote(ctx context.Context, location mom.RemoteLocation)
 		if err != nil {
 			return nil, fmt.Errorf("fetch GitHub inventory file %q: %w", relativePath, err)
 		}
-		folder[relativePath] = mom.RemoteFile{Content: content, Executable: entry.Mode == "100755"}
+		folder[relativePath] = insitu.RemoteFile{Content: content, Executable: entry.Mode == "100755"}
 	}
 	inventory, exists := folder[inventoryFile]
 	if !exists || len(inventory.Content) == 0 {
@@ -344,7 +344,7 @@ func hasBlob(entries []treeEntry, name string) bool {
 }
 
 func inventoryName(entries []treeEntry, folder string) string {
-	for _, name := range []string{"mom.inventory.yml", "inventory.yml"} {
+	for _, name := range []string{"insitu.inventory.yml", "inventory.yml"} {
 		if hasBlob(entries, path.Join(folder, name)) {
 			return name
 		}

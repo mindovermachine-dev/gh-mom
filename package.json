@@ -1,5 +1,5 @@
 {
-  "name": "gh-mom-docs",
+  "name": "gh-insitu-docs",
   "private": true,
   "scripts": {
     "dev": "remote-astro-theme dev",

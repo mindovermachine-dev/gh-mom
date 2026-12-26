@@ -19,7 +19,7 @@ version.txt
 /dist/
 /release/
 /.astro/
-/gh-mom
+/gh-insitu
 /go.work
 /go.work.sum
 /release/**

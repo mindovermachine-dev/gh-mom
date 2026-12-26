@@ -53,6 +53,17 @@ func TestReleaseTagValidation(t *testing.T) {
 	}
 }
 
+func TestReleaseValidationIgnoresParentGitEnvironment(t *testing.T) {
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "missing"))
+	t.Setenv("GIT_WORK_TREE", t.TempDir())
+	t.Setenv("GIT_INDEX_FILE", filepath.Join(t.TempDir(), "index"))
+	repo := newRepository(t)
+	git(t, repo, "tag", "v1.2.3")
+	if output, err := runTask(t, repo, "release-validate-tag", "RELEASE_TAG=v1.2.3"); err != nil {
+		t.Fatalf("validation with inherited Git environment: %v\n%s", err, output)
+	}
+}
+
 func TestPublishReleaseFlagsAndAssets(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -71,8 +82,8 @@ func TestPublishReleaseFlagsAndAssets(t *testing.T) {
 			repo := newRepository(t)
 			git(t, repo, "tag", tt.tag)
 			assets := []string{
-				"gh-mom-linux-amd64", "gh-mom-linux-arm64",
-				"gh-mom-darwin-amd64", "gh-mom-darwin-arm64",
+				"gh-insitu-linux-amd64", "gh-insitu-linux-arm64",
+				"gh-insitu-darwin-amd64", "gh-insitu-darwin-arm64",
 			}
 			for i, asset := range assets {
 				if tt.missing && i == 0 {
@@ -168,7 +179,7 @@ func git(t *testing.T, repo string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
 	cmd.Dir = repo
-	cmd.Env = append(os.Environ(), "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
+	cmd.Env = isolatedGitEnv()
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v: %v\n%s", args, err, output)
 	}
@@ -188,7 +199,17 @@ func runTask(t *testing.T, repo, task string, env ...string) (string, error) {
 	t.Helper()
 	cmd := exec.Command("gh", "insitu", "task", task)
 	cmd.Dir = repo
-	cmd.Env = append(os.Environ(), env...)
+	cmd.Env = append(isolatedGitEnv(), env...)
 	output, err := cmd.CombinedOutput()
 	return string(output), err
+}
+
+func isolatedGitEnv() []string {
+	env := make([]string, 0)
+	for _, entry := range os.Environ() {
+		if !strings.HasPrefix(entry, "GIT_") {
+			env = append(env, entry)
+		}
+	}
+	return append(env, "GIT_CONFIG_GLOBAL=/dev/null", "GIT_CONFIG_NOSYSTEM=1")
 }

@@ -1,5 +1,5 @@
-github.com/mindovermachine-dev/mom-core v0.1.0-alpha3 h1:cXFB88U/AJAU/69jdmxjGDjh5KznWoYbuIelh+CpV6c=
-github.com/mindovermachine-dev/mom-core v0.1.0-alpha3/go.mod h1:/NFnZlz5LnkP4gOEKKOcyJFmqZ76E4yg5YeG3DDq5F4=
+github.com/mindovermachine-dev/insitu-core v0.1.0-alpha4 h1:LGoyIA8h/H7+AeLH+q/PCVNKhM66Tf878HAbVJvv3m0=
+github.com/mindovermachine-dev/insitu-core v0.1.0-alpha4/go.mod h1:B2q6/4dJ58Tp2uJEY1tQg0sjkr+t/LvUadmjjIixW78=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405 h1:yhCVgyC4o1eVCa2tZl7eS0r+SDo693bJlVdllGtEeKM=
 gopkg.in/check.v1 v0.0.0-20161208181325-20d25e280405/go.mod h1:Co6ibVJAznAaIkqp8huTwlJQCZ016jof/cbN4VW5Yz0=
 gopkg.in/yaml.v3 v3.0.1 h1:fxVm/GzAzEWqLHuvctI91KS9hhNmmWOoWu0XTYJS7CA=

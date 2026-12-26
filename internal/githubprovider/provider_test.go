@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	mom "github.com/mindovermachine-dev/mom-core"
+	insitu "github.com/mindovermachine-dev/insitu-core"
 )
 
 const commit = "0123456789abcdef0123456789abcdef01234567"
@@ -44,7 +44,7 @@ func TestResolveEscapesSlashesInReferenceURL(t *testing.T) {
 		case strings.Contains(r.URL.Path, "/git/trees/"):
 			_ = json.NewEncoder(w).Encode(map[string]any{"tree": []treeEntry{
 				{Path: "jobs", Type: "tree", Mode: "040000"},
-				{Path: "jobs/mom.inventory.yml", Type: "blob", Mode: "100644", SHA: "inventory"},
+				{Path: "jobs/insitu.inventory.yml", Type: "blob", Mode: "100644", SHA: "inventory"},
 			}})
 		default:
 			http.NotFound(w, r)
@@ -64,10 +64,10 @@ func TestResolveEscapesSlashesInReferenceURL(t *testing.T) {
 func TestResolvePrefersRootAndRequiresRootInventory(t *testing.T) {
 	server := githubServer(t, []treeEntry{
 		{Path: "jobs", Type: "tree"},
-		{Path: "jobs/mom.inventory.yml", Type: "blob", SHA: "root"},
-		{Path: "mom", Type: "tree"},
-		{Path: "mom/jobs", Type: "tree"},
-		{Path: "mom/jobs/mom.inventory.yml", Type: "blob", SHA: "fallback"},
+		{Path: "jobs/insitu.inventory.yml", Type: "blob", SHA: "root"},
+		{Path: "insitu", Type: "tree"},
+		{Path: "insitu/jobs", Type: "tree"},
+		{Path: "insitu/jobs/insitu.inventory.yml", Type: "blob", SHA: "fallback"},
 	}, map[string][]byte{})
 	provider := testProvider(server)
 	location, err := provider.ResolveRemote(context.Background(), "@@acme/project@feature/branch jobs")
@@ -80,18 +80,18 @@ func TestResolvePrefersRootAndRequiresRootInventory(t *testing.T) {
 
 	server = githubServer(t, []treeEntry{
 		{Path: "jobs", Type: "tree"},
-		{Path: "mom", Type: "tree"},
-		{Path: "mom/jobs", Type: "tree"},
-		{Path: "mom/jobs/mom.inventory.yml", Type: "blob", SHA: "fallback"},
+		{Path: "insitu", Type: "tree"},
+		{Path: "insitu/jobs", Type: "tree"},
+		{Path: "insitu/jobs/insitu.inventory.yml", Type: "blob", SHA: "fallback"},
 	}, nil)
 	provider = testProvider(server)
 	_, err = provider.ResolveRemote(context.Background(), "@@acme/project jobs")
-	if err == nil || !strings.Contains(err.Error(), `folder "jobs" exists but does not contain mom.inventory.yml`) {
+	if err == nil || !strings.Contains(err.Error(), `folder "jobs" exists but does not contain insitu.inventory.yml`) {
 		t.Fatalf("authoritative root folder error = %v", err)
 	}
 }
 
-func TestResolveFallsBackToMomAndFetchesDescendants(t *testing.T) {
+func TestResolveFallsBackToInSituAndFetchesDescendants(t *testing.T) {
 	inventory := []byte("inventory:\n  - id: one\n    command: echo one\n")
 	child := []byte("payload")
 	var blobRequests []string
@@ -101,11 +101,11 @@ func TestResolveFallsBackToMomAndFetchesDescendants(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]string{"sha": commit})
 		case strings.HasSuffix(r.URL.Path, "/git/trees/"+commit):
 			_ = json.NewEncoder(w).Encode(map[string]any{"tree": []treeEntry{
-				{Path: "mom", Type: "tree"},
-				{Path: "mom/jobs", Type: "tree", Mode: "040000"},
-				{Path: "mom/jobs/mom.inventory.yml", Type: "blob", Mode: "100644", SHA: "root"},
-				{Path: "mom/jobs/scripts", Type: "tree", Mode: "040000"},
-				{Path: "mom/jobs/scripts/run.sh", Type: "blob", Mode: "100755", SHA: "child"},
+				{Path: "insitu", Type: "tree"},
+				{Path: "insitu/jobs", Type: "tree", Mode: "040000"},
+				{Path: "insitu/jobs/insitu.inventory.yml", Type: "blob", Mode: "100644", SHA: "root"},
+				{Path: "insitu/jobs/scripts", Type: "tree", Mode: "040000"},
+				{Path: "insitu/jobs/scripts/run.sh", Type: "blob", Mode: "100755", SHA: "child"},
 			}})
 		case strings.Contains(r.URL.Path, "/git/blobs/"):
 			sha := r.URL.Path[strings.LastIndexByte(r.URL.Path, '/')+1:]
@@ -128,15 +128,15 @@ func TestResolveFallsBackToMomAndFetchesDescendants(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if location.Folder != "mom/jobs" {
+	if location.Folder != "insitu/jobs" {
 		t.Fatalf("selected folder = %q", location.Folder)
 	}
 	got, err := provider.FetchRemote(context.Background(), location)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got["mom.inventory.yml"].Content) != string(inventory) {
-		t.Fatalf("inventory = %q", got["mom.inventory.yml"].Content)
+	if string(got["insitu.inventory.yml"].Content) != string(inventory) {
+		t.Fatalf("inventory = %q", got["insitu.inventory.yml"].Content)
 	}
 	if script, ok := got["scripts/run.sh"]; !ok || string(script.Content) != string(child) || !script.Executable {
 		t.Fatalf("script file = %#v, want relative path, contents, and executable bit", script)
@@ -172,10 +172,10 @@ func TestResolveInventoryDirectoryAndFetchInventoryYAML(t *testing.T) {
 	}
 }
 
-func TestResolvePrefersMomDirectoryOverInventoryDirectory(t *testing.T) {
+func TestResolvePrefersInSituDirectoryOverInventoryDirectory(t *testing.T) {
 	server := githubServer(t, []treeEntry{
-		{Path: "mom/jobs", Type: "tree"},
-		{Path: "mom/jobs/mom.inventory.yml", Type: "blob", SHA: "legacy"},
+		{Path: "insitu/jobs", Type: "tree"},
+		{Path: "insitu/jobs/insitu.inventory.yml", Type: "blob", SHA: "preferred"},
 		{Path: "inventory/jobs", Type: "tree"},
 		{Path: "inventory/jobs/inventory.yml", Type: "blob", SHA: "new"},
 	}, nil)
@@ -184,7 +184,7 @@ func TestResolvePrefersMomDirectoryOverInventoryDirectory(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if location.Folder != "mom/jobs" {
+	if location.Folder != "insitu/jobs" {
 		t.Fatalf("selected folder = %q", location.Folder)
 	}
 }
@@ -216,10 +216,10 @@ func TestFetchRejectsSymlinksSubmodulesAndUnsafePaths(t *testing.T) {
 			server := githubServer(t, []treeEntry{
 				{Path: "jobs", Type: "tree"},
 				test.entry,
-				{Path: "jobs/mom.inventory.yml", Type: "blob", SHA: "inventory"},
+				{Path: "jobs/insitu.inventory.yml", Type: "blob", SHA: "inventory"},
 			}, map[string][]byte{"inventory": []byte("inventory: []\n")})
 			provider := testProvider(server)
-			_, err := provider.FetchRemote(context.Background(), mom.RemoteLocation{
+			_, err := provider.FetchRemote(context.Background(), insitu.RemoteLocation{
 				ProviderIdentity: providerIdentity, InventoryIdentity: "acme/project:jobs",
 				Folder: "jobs", Revision: commit,
 			})
@@ -290,13 +290,13 @@ func TestResolveReportsMissingRevisionAndTruncatedTree(t *testing.T) {
 
 func TestFetchRejectsUnsafeFoldersAndMissingRevision(t *testing.T) {
 	provider := New()
-	if _, err := provider.FetchRemote(context.Background(), mom.RemoteLocation{
+	if _, err := provider.FetchRemote(context.Background(), insitu.RemoteLocation{
 		ProviderIdentity: providerIdentity, InventoryIdentity: "acme/project:jobs",
 		Folder: "../jobs", Revision: commit,
 	}); err == nil {
 		t.Fatal("unsafe folder succeeded")
 	}
-	if _, err := provider.FetchRemote(context.Background(), mom.RemoteLocation{
+	if _, err := provider.FetchRemote(context.Background(), insitu.RemoteLocation{
 		ProviderIdentity: providerIdentity, InventoryIdentity: "acme/project:jobs",
 		Folder: "jobs", Revision: "branch",
 	}); err == nil {
