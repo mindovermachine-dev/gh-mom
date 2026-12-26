@@ -110,9 +110,11 @@ inventory:
     command: |
       set -eu
       mkdir -p release
-      for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
+      for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+        suffix=
+        case "$target" in windows-*) suffix=.exe ;; esac
         GOOS="${target%-*}" GOARCH="${target#*-}" CGO_ENABLED=0 GOWORK=off \
-          go build -trimpath -o "release/gh-insitu-$target" ./cmd/gh-insitu
+          go build -trimpath -o "release/gh-insitu-$target$suffix" ./cmd/gh-insitu
       done
 
   - id: release-publish
@@ -120,9 +122,11 @@ inventory:
     command: |
       set -eu
       gh insitu task release-validate-tag
-      for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64; do
-        if [ ! -f "release/gh-insitu-$target" ]; then
-          echo "Missing release binary: release/gh-insitu-$target" >&2
+      for target in linux-amd64 linux-arm64 darwin-amd64 darwin-arm64 windows-amd64 windows-arm64; do
+        suffix=
+        case "$target" in windows-*) suffix=.exe ;; esac
+        if [ ! -f "release/gh-insitu-$target$suffix" ]; then
+          echo "Missing release binary: release/gh-insitu-$target$suffix" >&2
           exit 1
         fi
       done
@@ -136,7 +140,8 @@ inventory:
       esac
       gh release create "$RELEASE_TAG" "$@" \
         release/gh-insitu-linux-amd64 release/gh-insitu-linux-arm64 \
-        release/gh-insitu-darwin-amd64 release/gh-insitu-darwin-arm64 release/version.txt
+        release/gh-insitu-darwin-amd64 release/gh-insitu-darwin-arm64 \
+        release/gh-insitu-windows-amd64.exe release/gh-insitu-windows-arm64.exe release/version.txt
 
   - id: "install-markdownlint"
     name: "Install markdownlint-cli2"

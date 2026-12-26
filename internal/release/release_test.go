@@ -69,13 +69,14 @@ func TestPublishReleaseFlagsAndAssets(t *testing.T) {
 		name     string
 		tag      string
 		wantFlag string
-		missing  bool
+		missing  string
 		wantErr  string
 	}{
 		{name: "stable", tag: "v1.2.3"},
 		{name: "prerelease", tag: "v1.2.3-rc.1+build.2", wantFlag: "--prerelease"},
 		{name: "build metadata", tag: "v1.2.3+build.2", wantFlag: "--draft"},
-		{name: "missing asset", tag: "v1.2.3", missing: true, wantErr: "Missing release binary"},
+		{name: "missing Linux asset", tag: "v1.2.3", missing: "gh-insitu-linux-amd64", wantErr: "Missing release binary"},
+		{name: "missing Windows asset", tag: "v1.2.3", missing: "gh-insitu-windows-arm64.exe", wantErr: "Missing release binary"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -84,9 +85,10 @@ func TestPublishReleaseFlagsAndAssets(t *testing.T) {
 			assets := []string{
 				"gh-insitu-linux-amd64", "gh-insitu-linux-arm64",
 				"gh-insitu-darwin-amd64", "gh-insitu-darwin-arm64",
+				"gh-insitu-windows-amd64.exe", "gh-insitu-windows-arm64.exe",
 			}
-			for i, asset := range assets {
-				if tt.missing && i == 0 {
+			for _, asset := range assets {
+				if tt.missing == asset {
 					continue
 				}
 				writeFile(t, filepath.Join(repo, "release", asset), "binary", 0o755)
@@ -141,6 +143,41 @@ esac
 				t.Fatalf("version metadata = %q, error = %v", version, err)
 			}
 		})
+	}
+}
+
+func TestReleaseBuildCreatesPlatformAssets(t *testing.T) {
+	repo := newRepository(t)
+	stubDir := t.TempDir()
+	writeFile(t, filepath.Join(stubDir, "go"), `#!/bin/sh
+test "$1" = build || exit 1
+shift
+while test "$#" -gt 0; do
+  if test "$1" = -o; then
+    shift
+    printf '%s/%s' "$GOOS" "$GOARCH" > "$1"
+    exit 0
+  fi
+  shift
+done
+exit 1
+`, 0o755)
+	output, err := runTask(t, repo, "release-build", "PATH="+stubDir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	if err != nil {
+		t.Fatalf("release build failed: %v\n%s", err, output)
+	}
+	for name, target := range map[string]string{
+		"gh-insitu-linux-amd64":       "linux/amd64",
+		"gh-insitu-linux-arm64":       "linux/arm64",
+		"gh-insitu-darwin-amd64":      "darwin/amd64",
+		"gh-insitu-darwin-arm64":      "darwin/arm64",
+		"gh-insitu-windows-amd64.exe": "windows/amd64",
+		"gh-insitu-windows-arm64.exe": "windows/arm64",
+	} {
+		data, err := os.ReadFile(filepath.Join(repo, "release", name))
+		if err != nil || string(data) != target {
+			t.Errorf("%s = %q, error = %v; want %q", name, data, err, target)
+		}
 	}
 }
 

@@ -21,12 +21,13 @@ After a published release is available, the extension can be installed from
 GitHub with `gh extension install mindovermachine-dev/gh-insitu`. To install a
 specific release, including a prerelease, add `--pin <tag>`.
 
-Precompiled releases support Linux and macOS on amd64 and arm64. Windows users
-should install and run the Linux extension inside WSL.
+Precompiled releases support Linux, macOS, and Windows on amd64 and arm64.
+Task execution requires a POSIX-compatible `sh` on `PATH`, including on
+Windows.
 
 ## Building release binaries
 
-Run `gh insitu run release-build` from a prepared checkout to build all four
+Run `gh insitu run release-build` from a prepared checkout to build all six
 binaries in `release/`. The same InSitu task is used by the release workflow.
 Go 1.24 or newer is required.
 
