@@ -181,6 +181,115 @@ exit 1
 	}
 }
 
+func TestPrereleaseBootstrapDownloadsAndCachesBinary(t *testing.T) {
+	dir := t.TempDir()
+	script, err := os.ReadFile(filepath.Join("..", "..", "gh-insitu"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bootstrap := filepath.Join(dir, "gh-insitu")
+	writeFile(t, bootstrap, string(script), 0o755)
+	stubs := filepath.Join(dir, "stubs")
+	writeFile(t, filepath.Join(stubs, "git"), "#!/bin/sh\nprintf v0.1.0-alpha2\n", 0o755)
+	writeFile(t, filepath.Join(stubs, "uname"), `#!/bin/sh
+case "$1" in
+  -s) printf Linux ;;
+  -m) printf aarch64 ;;
+esac
+`, 0o755)
+	gh := filepath.Join(stubs, "gh")
+	writeFile(t, gh, `#!/bin/sh
+test "$1" = release && test "$2" = download || exit 1
+while test "$#" -gt 0; do
+  case "$1" in
+    --dir) dir=$2; shift 2 ;;
+    --pattern) asset=$2; shift 2 ;;
+    *) shift ;;
+  esac
+done
+printf x >> "$BOOTSTRAP_LOG"
+printf '#!/bin/sh\nprintf "%%s" "$*"\n' > "$dir/$asset"
+`, 0o755)
+	log := filepath.Join(dir, "downloads")
+	run := func() string {
+		t.Helper()
+		cmd := exec.Command(bootstrap, "wave", "check")
+		cmd.Env = append(isolatedGitEnv(),
+			"GH_PATH="+gh,
+			"BOOTSTRAP_LOG="+log,
+			"XDG_CACHE_HOME="+filepath.Join(dir, "cache"),
+			"PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+		output, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("bootstrap failed: %v\n%s", err, output)
+		}
+		return string(output)
+	}
+	for range 2 {
+		if output := run(); output != "wave check" {
+			t.Fatalf("bootstrap output = %q", output)
+		}
+	}
+	data, err := os.ReadFile(log)
+	if err != nil || string(data) != "x" {
+		t.Fatalf("download log = %q, error = %v; want one download", data, err)
+	}
+
+	writeFile(t, gh, "#!/bin/sh\nexit 1\n", 0o755)
+	cmd := exec.Command(bootstrap, "wave", "check")
+	cmd.Env = append(isolatedGitEnv(),
+		"GH_PATH="+gh,
+		"XDG_CACHE_HOME="+filepath.Join(dir, "failed-cache"),
+		"PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	output, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "failed to download gh-insitu-linux-arm64") {
+		t.Fatalf("download error = %v, output = %q", err, output)
+	}
+}
+
+func TestPrereleaseBootstrapRejectsUntaggedPin(t *testing.T) {
+	dir := t.TempDir()
+	script, err := os.ReadFile(filepath.Join("..", "..", "gh-insitu"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bootstrap := filepath.Join(dir, "gh-insitu")
+	writeFile(t, bootstrap, string(script), 0o755)
+	writeFile(t, filepath.Join(dir, ".pin-deadbeef"), "", 0o644)
+	stubs := filepath.Join(dir, "stubs")
+	writeFile(t, filepath.Join(stubs, "git"), "#!/bin/sh\nexit 1\n", 0o755)
+	cmd := exec.Command(bootstrap, "--help")
+	cmd.Env = append(isolatedGitEnv(), "PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	output, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "must have a release tag") {
+		t.Fatalf("untagged pin error = %v, output = %q", err, output)
+	}
+}
+
+func TestPrereleaseBootstrapSelectsLatestRelease(t *testing.T) {
+	dir := t.TempDir()
+	script, err := os.ReadFile(filepath.Join("..", "..", "gh-insitu"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	bootstrap := filepath.Join(dir, "gh-insitu")
+	writeFile(t, bootstrap, string(script), 0o755)
+	stubs := filepath.Join(dir, "stubs")
+	writeFile(t, filepath.Join(stubs, "git"), "#!/bin/sh\nexit 1\n", 0o755)
+	writeFile(t, filepath.Join(stubs, "uname"), "#!/bin/sh\ncase \"$1\" in -s) echo Linux;; -m) echo x86_64;; esac\n", 0o755)
+	gh := filepath.Join(stubs, "gh")
+	writeFile(t, gh, "#!/bin/sh\nif [ \"$2\" = list ]; then echo v0.1.0-alpha2; else exit 1; fi\n", 0o755)
+	cmd := exec.Command(bootstrap, "--help")
+	cmd.Env = append(isolatedGitEnv(),
+		"GH_PATH="+gh,
+		"XDG_CACHE_HOME="+filepath.Join(dir, "cache"),
+		"PATH="+stubs+string(os.PathListSeparator)+os.Getenv("PATH"))
+	output, err := cmd.CombinedOutput()
+	if err == nil || !strings.Contains(string(output), "failed to download gh-insitu-linux-amd64 for v0.1.0-alpha2") {
+		t.Fatalf("latest release error = %v, output = %q", err, output)
+	}
+}
+
 func prefixedAssets(names []string) []string {
 	result := make([]string, len(names))
 	for i, name := range names {

@@ -1,0 +1,68 @@
+#!/bin/sh
+set -eu
+
+repo=mindovermachine-dev/gh-insitu
+gh_cmd=${GH_PATH:-gh}
+script_dir=$(CDPATH= cd -- "$(dirname "$0")" && pwd)
+
+if ! command -v git >/dev/null 2>&1; then
+  echo "git is required to run the prerelease extension" >&2
+  exit 1
+fi
+
+if tag=$(git -C "$script_dir" describe --tags --exact-match HEAD 2>/dev/null); then
+  :
+else
+  for pin in "$script_dir"/.pin-*; do
+    if [ -f "$pin" ]; then
+      echo "the pinned extension commit must have a release tag" >&2
+      exit 1
+    fi
+  done
+  tag=$("$gh_cmd" release list --repo "$repo" --exclude-drafts --json tagName,isPrerelease \
+    --jq '[.[] | select(.isPrerelease) | .tagName] | first // empty')
+fi
+
+case "$tag" in
+  ''|*[!A-Za-z0-9._+-]*|*..*)
+    echo "invalid or missing prerelease tag: $tag" >&2
+    exit 1
+    ;;
+esac
+
+case "$(uname -s)" in
+  Linux) os=linux ;;
+  Darwin) os=darwin ;;
+  MINGW*|MSYS*|CYGWIN*) os=windows ;;
+  *) echo "unsupported operating system" >&2; exit 1 ;;
+esac
+case "$(uname -m)" in
+  x86_64|amd64) arch=amd64 ;;
+  aarch64|arm64) arch=arm64 ;;
+  *) echo "unsupported architecture" >&2; exit 1 ;;
+esac
+suffix=
+case "$os" in windows) suffix=.exe ;; esac
+
+cache=${XDG_CACHE_HOME:-${HOME:?Set HOME or XDG_CACHE_HOME}/.cache}/gh-insitu/$tag
+asset=gh-insitu-$os-$arch$suffix
+binary=$cache/$asset
+if [ ! -x "$binary" ]; then
+  mkdir -p "$cache"
+  temp=$(mktemp -d "$cache/.download.XXXXXX")
+  cleanup() {
+    rm -f "$temp/$asset"
+    rmdir "$temp"
+  }
+  trap cleanup 0
+  if ! "$gh_cmd" release download "$tag" --repo "$repo" --pattern "$asset" --dir "$temp"; then
+    echo "failed to download $asset for $tag" >&2
+    exit 1
+  fi
+  chmod +x "$temp/$asset"
+  mv "$temp/$asset" "$binary"
+  cleanup
+  trap - 0
+fi
+
+exec "$binary" "$@"

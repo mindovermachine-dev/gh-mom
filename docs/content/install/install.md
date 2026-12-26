@@ -7,19 +7,20 @@ sidebar:
 
 ## Build from a checkout
 
-Requirements: Go 1.24 or newer and GitHub CLI. From the repository root:
+Requirements: Go 1.24 or newer and GitHub CLI. From the repository root, build
+and run the current checkout directly:
 
 ```sh
-GOWORK=off go build -o gh-insitu ./cmd/gh-insitu
-gh extension install .
+mkdir -p release
+GOWORK=off go build -o release/gh-insitu ./cmd/gh-insitu
+./release/gh-insitu --help
 ```
 
-The GitHub CLI links the local extension to the checkout, so keep the generated
-`gh-insitu` executable there. Remove it with `rm gh-insitu` when finished.
-
-After a published release is available, the extension can be installed from
-GitHub with `gh extension install mindovermachine-dev/gh-insitu`. To install a
-specific release, including a prerelease, add `--pin <tag>`.
+Install the prerelease with
+`gh extension install mindovermachine-dev/gh-insitu --pin v0.1.0-alpha2`.
+Until a stable release is available, GitHub CLI installs a Git-based
+bootstrap, which downloads and caches the appropriate precompiled binary on
+first use. Git and a POSIX-compatible `sh` are required for that bootstrap.
 
 Precompiled releases support Linux, macOS, and Windows on amd64 and arm64.
 Task execution requires a POSIX-compatible `sh` on `PATH`, including on

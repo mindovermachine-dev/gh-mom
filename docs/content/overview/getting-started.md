@@ -1,6 +1,6 @@
 ---
 title: GitHub InSitu
-description: Run configured MOM tasks and waves through GitHub CLI.
+description: Run configured InSitu tasks and waves through GitHub CLI.
 sidebar:
   order: 1
 redirectFrom: /

@@ -18,7 +18,7 @@ const usage = `Usage:
   gh insitu task <task-id>
   gh insitu fetch [--sync]
 
-Run configured MOM tasks and waves, or refresh/sync remote inventories.
+Run configured InSitu tasks and waves, or refresh/sync remote inventories.
 `
 
 func main() {
