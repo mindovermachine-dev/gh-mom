@@ -2,8 +2,7 @@
 description: Run the project's InSitu fix-all wave and pre-commit hook when making changes. Use when validating changes against linting, spelling, and pre-commit checks.
 metadata:
     github-path: skills/mom-lint-and-precommit
-    github-pinned: c3b74df023c94d5286355b38fbb3f3f721966738
-    github-ref: c3b74df023c94d5286355b38fbb3f3f721966738
+    github-ref: refs/heads/main
     github-repo: https://github.com/mindovermachine-dev/how-we-work
     github-repo-id: "1328820090"
     github-tree-sha: deea51ac1ffb559d696258ba4f830e12c454e132

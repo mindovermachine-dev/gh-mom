@@ -2,11 +2,10 @@
 description: Work on issues using the TakT trunk-based development workflow, including issue branches, wrapup, human-led delivery, and the ready quality gate. Use when starting, updating, or handing off work in a TakT repository.
 metadata:
     github-path: skills/mom-takt
-    github-pinned: c3b74df023c94d5286355b38fbb3f3f721966738
-    github-ref: c3b74df023c94d5286355b38fbb3f3f721966738
+    github-ref: refs/heads/main
     github-repo: https://github.com/mindovermachine-dev/how-we-work
     github-repo-id: "1328820090"
-    github-tree-sha: aec9c1b407cc2ecfbde129d7a6d2be9a4024436c
+    github-tree-sha: 9514a7abb1d1b8f16b5871a9de89d96e3c5eafa8
     mom-kind: workflow
 name: mom-takt
 ---
@@ -25,6 +24,10 @@ and command documentation. Check the repository's existing instructions,
 TakT configuration, workflows, working tree, branch, and issue context before
 acting. Preserve unrelated work and never rewrite history or change branches
 when doing so would overwrite it.
+
+When issue exploration is useful or requested, use the optional `mom-ferc`
+skill to shape the issue with the human before starting implementation.
+Publishing an issue does not itself authorize work or delivery.
 
 ## Work on an issue
 

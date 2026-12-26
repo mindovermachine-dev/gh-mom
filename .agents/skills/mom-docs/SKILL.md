@@ -2,8 +2,7 @@
 description: Set up, write, and maintain project documentation with the Mind over Machine documentation theme. Use when creating or updating a project's documentation site, its content, or its theme configuration.
 metadata:
     github-path: skills/mom-docs
-    github-pinned: c3b74df023c94d5286355b38fbb3f3f721966738
-    github-ref: c3b74df023c94d5286355b38fbb3f3f721966738
+    github-ref: refs/heads/main
     github-repo: https://github.com/mindovermachine-dev/how-we-work
     github-repo-id: "1328820090"
     github-tree-sha: 2c672e35d710f32bb63937b544a474578ffd2949

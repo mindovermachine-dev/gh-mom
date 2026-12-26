@@ -2,8 +2,7 @@
 description: Write, change, review, or run unit tests using Detroit-style testing, maintained test data, coverage, and a single regression-test entry point. Use when implementing or fixing behavior that needs tests or working on the repository's test suite, fixtures, or coverage configuration.
 metadata:
     github-path: skills/mom-unit-tests
-    github-pinned: c3b74df023c94d5286355b38fbb3f3f721966738
-    github-ref: c3b74df023c94d5286355b38fbb3f3f721966738
+    github-ref: refs/heads/main
     github-repo: https://github.com/mindovermachine-dev/how-we-work
     github-repo-id: "1328820090"
     github-tree-sha: c747c15539c189559b50dc50b170cbde5841a503
